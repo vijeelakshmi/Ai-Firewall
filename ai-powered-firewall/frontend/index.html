@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Firewall Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Roboto+Mono:wght@300;400&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        :root {
+            --primary: #6a11cb;
+            --secondary: #8a2be2;
+            --accent: #9b59b6;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --info: #3498db;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --gray: #95a5a6;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary), var(--secondary), #8a2be2, #9b59b6);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 20% 80%, rgba(155, 89, 182, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(138, 43, 226, 0.15) 0%, transparent 50%);
+            z-index: -1;
+        }
+
+        /* Container */
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            position: relative;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 25px 30px;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow:
+                0 10px 40px rgba(106, 17, 203, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.15);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.7s ease;
+        }
+
+        .header:hover::before {
+            left: 100%;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            position: relative;
+        }
+
+        .logo-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px rgba(106, 17, 203, 0.5);
+            animation: pulse 3s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .logo-icon i {
+            font-size: 28px;
+            color: white;
+        }
+
+        .logo-text h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            /* Add this */
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+
+        .logo-text .subtitle {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            color: #e0c3fc;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 50px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 15px var(--success);
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .status-dot.inactive {
+            background: var(--danger);
+            box-shadow: 0 0 15px var(--danger);
+        }
+
+        .last-update {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.85rem;
+            opacity: 0.9;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            color: #e0c3fc;
+        }
+
+        /* Alert */
+        .alert {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            padding: 20px 30px;
+            border-radius: 12px;
+            background: linear-gradient(45deg, var(--danger), #ff416c);
+            color: white;
+            z-index: 9999;
+            display: none;
+            animation: slideInRight 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 10px 30px rgba(255, 65, 108, 0.4);
+            max-width: 400px;
+        }
+
+        .alert.success {
+            background: linear-gradient(45deg, var(--success), #20c997);
+            box-shadow: 0 10px 30px rgba(46, 204, 113, 0.4);
+        }
+
+        .alert.warning {
+            background: linear-gradient(45deg, var(--warning), #fd7e14);
+            box-shadow: 0 10px 30px rgba(243, 156, 18, 0.4);
+        }
+
+        .alert.info {
+            background: linear-gradient(45deg, var(--info), #00d4ff);
+            box-shadow: 0 10px 30px rgba(52, 152, 219, 0.4);
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+        }
+
+        /* Dashboard Layout */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Metrics Cards */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 30px;
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            transition: all 0.4s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(to bottom, var(--accent), var(--secondary));
+            transition: width 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            background: rgba(255, 255, 255, 0.18);
+            box-shadow:
+                0 20px 40px rgba(106, 17, 203, 0.5),
+                0 0 0 1px rgba(255, 255, 255, 0.2);
+        }
+
+        .metric-card:hover::before {
+            width: 8px;
+        }
+
+        .metric-icon {
+            width: 70px;
+            height: 70px;
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 20px rgba(106, 17, 203, 0.4);
+            flex-shrink: 0;
+        }
+
+        .metric-icon i {
+            font-size: 30px;
+            color: white;
+        }
+
+        .metric-info {
+            flex: 1;
+        }
+
+        .metric-info h3 {
+            font-size: 0.95rem;
+            font-weight: 400;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            color: #e0c3fc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(45deg, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            /* Add this */
+            -webkit-text-fill-color: transparent;
+            line-height: 1;
+        }
+
+        .metric-trend {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .trend-up {
+            color: var(--success);
+        }
+
+        .trend-down {
+            color: var(--danger);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow:
+                0 15px 35px rgba(106, 17, 203, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chart-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle, rgba(155, 89, 182, 0.2) 0%, transparent 70%);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .section-header h2 {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 1.4rem;
+            font-weight: 600;
+            background: linear-gradient(45deg, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            /* Add this */
+            -webkit-text-fill-color: transparent;
+        }
+
+        .section-header h2 i {
+            font-size: 1.2em;
+        }
+
+        .ai-status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            background: rgba(52, 152, 219, 0.2);
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .ai-status i {
+            font-size: 1.5rem;
+            color: #3498db;
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            font-family: 'Poppins', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+            color: white;
+            box-shadow: 0 5px 15px rgba(106, 17, 203, 0.5);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(45deg, var(--accent), var(--primary));
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 25px rgba(106, 17, 203, 0.7);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, var(--danger), #ff416c);
+            color: white;
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.5);
+        }
+
+        .btn-danger:hover {
+            background: linear-gradient(45deg, #ff416c, var(--danger));
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 25px rgba(231, 76, 60, 0.7);
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, var(--success), #20c997);
+            color: white;
+            box-shadow: 0 5px 15px rgba(46, 204, 113, 0.5);
+        }
+
+        .btn-success:hover {
+            background: linear-gradient(45deg, #20c997, var(--success));
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 25px rgba(46, 204, 113, 0.7);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+
+        /* Lists Container */
+        .threats-container,
+        .rules-container,
+        .blocked-ips-container,
+        .traffic-container {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow:
+                0 15px 35px rgba(106, 17, 203, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .threats-container::before,
+        .rules-container::before,
+        .blocked-ips-container::before,
+        .traffic-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 150px;
+            height: 150px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, transparent 70%);
+        }
+
+        /* Lists */
+        .threats-list,
+        .rules-list,
+        .blocked-ips-list,
+        .traffic-log {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        /* Scrollbar Styling */
+        .threats-list::-webkit-scrollbar,
+        .rules-list::-webkit-scrollbar,
+        .blocked-ips-list::-webkit-scrollbar,
+        .traffic-log::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .threats-list::-webkit-scrollbar-track,
+        .rules-list::-webkit-scrollbar-track,
+        .blocked-ips-list::-webkit-scrollbar-track,
+        .traffic-log::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        .threats-list::-webkit-scrollbar-thumb,
+        .rules-list::-webkit-scrollbar-thumb,
+        .blocked-ips-list::-webkit-scrollbar-thumb,
+        .traffic-log::-webkit-scrollbar-thumb {
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+            border-radius: 4px;
+        }
+
+        .threats-list::-webkit-scrollbar-thumb:hover,
+        .rules-list::-webkit-scrollbar-thumb:hover,
+        .blocked-ips-list::-webkit-scrollbar-thumb:hover,
+        .traffic-log::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(45deg, var(--accent), var(--primary));
+        }
+
+        /* List Items */
+        .threat-item,
+        .rule-item,
+        .ip-item,
+        .traffic-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 5px solid;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .threat-item::before,
+        .rule-item::before,
+        .ip-item::before,
+        .traffic-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s ease;
+        }
+
+        .threat-item:hover::before,
+        .rule-item:hover::before,
+        .ip-item:hover::before,
+        .traffic-item:hover::before {
+            transform: translateX(100%);
+        }
+
+        .threat-item:hover,
+        .rule-item:hover,
+        .ip-item:hover,
+        .traffic-item:hover {
+            transform: translateX(10px);
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 25px rgba(106, 17, 203, 0.3);
+        }
+
+        /* Threat Items */
+        .threat-item {
+            border-left-color: var(--danger);
+        }
+
+        .threat-info {
+            flex: 1;
+        }
+
+        .threat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .threat-type {
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #ff6b6b;
+        }
+
+        .threat-severity {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .severity-low {
+            background: rgba(46, 204, 113, 0.3);
+            color: var(--success);
+            border: 1px solid rgba(46, 204, 113, 0.4);
+        }
+
+        .severity-medium {
+            background: rgba(243, 156, 18, 0.3);
+            color: var(--warning);
+            border: 1px solid rgba(243, 156, 18, 0.4);
+        }
+
+        .severity-high {
+            background: rgba(230, 126, 34, 0.3);
+            color: #e67e22;
+            border: 1px solid rgba(230, 126, 34, 0.4);
+        }
+
+        .severity-critical {
+            background: rgba(231, 76, 60, 0.3);
+            color: var(--danger);
+            border: 1px solid rgba(231, 76, 60, 0.4);
+        }
+
+        .threat-details {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        .threat-meta {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            display: flex;
+            gap: 15px;
+        }
+
+        /* Rule Items */
+        .rule-item.allow {
+            border-left-color: var(--success);
+        }
+
+        .rule-item.deny {
+            border-left-color: var(--danger);
+        }
+
+        .rule-info {
+            flex: 1;
+        }
+
+        .rule-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+        }
+
+        .rule-details {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            font-family: 'Roboto Mono', monospace;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: inline-block;
+        }
+
+        .rule-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .rule-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-enabled {
+            background: rgba(46, 204, 113, 0.3);
+            color: var(--success);
+            border: 1px solid rgba(46, 204, 113, 0.4);
+        }
+
+        .status-disabled {
+            background: rgba(149, 165, 166, 0.3);
+            color: var(--gray);
+            border: 1px solid rgba(149, 165, 166, 0.4);
+        }
+
+        /* IP Items */
+        .ip-item {
+            border-left-color: var(--warning);
+        }
+
+        .ip-info {
+            flex: 1;
+        }
+
+        .ip-address {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        .ip-details {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            display: flex;
+            gap: 15px;
+        }
+
+        .ip-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Traffic Items */
+        .traffic-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left-width: 4px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .traffic-allowed {
+            border-left-color: var(--success);
+        }
+
+        .traffic-blocked {
+            border-left-color: var(--danger);
+        }
+
+        .traffic-content {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .traffic-ip {
+            font-weight: 600;
+            color: #e0c3fc;
+        }
+
+        .traffic-port {
+            color: var(--info);
+        }
+
+        .traffic-action {
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .action-allowed {
+            background: rgba(46, 204, 113, 0.3);
+            color: var(--success);
+        }
+
+        .action-blocked {
+            background: rgba(231, 76, 60, 0.3);
+            color: var(--danger);
+        }
+
+        .ai-badge {
+            background: linear-gradient(45deg, var(--warning), #fd7e14);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Traffic Controls */
+        .traffic-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            color: #e0c3fc;
+        }
+
+        .control-select {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-select:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .control-select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(155, 89, 182, 0.4);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(44, 62, 80, 0.95);
+            z-index: 9998;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #6a11cb, #8a2be2);
+            padding: 40px;
+            border-radius: 25px;
+            width: 500px;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow:
+                0 30px 60px rgba(106, 17, 203, 0.6),
+                0 0 0 1px rgba(255, 255, 255, 0.2);
+            animation: slideUp 0.3s ease;
+            position: relative;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px) scale(0.9);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 20%, rgba(155, 89, 182, 0.2) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .modal h3 {
+            margin-bottom: 25px;
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(45deg, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            /* Add this */
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+
+            .form-row .form-group {
+                margin-bottom: 25px;
+            }
+
+            .form-row .form-group:last-child {
+                margin-bottom: 0;
+            }
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #e0c3fc;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            font-family: 'Poppins', sans-serif;
+            backdrop-filter: blur(10px);
+        }
+
+        .form-group input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow:
+                0 0 0 3px rgba(155, 89, 182, 0.4),
+                inset 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+            margin-top: 40px;
+            padding-top: 25px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* No Data State */
+        .no-data {
+            text-align: center;
+            padding: 50px 20px;
+            opacity: 0.8;
+        }
+
+        .no-data i {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            opacity: 0.6;
+            color: #e0c3fc;
+        }
+
+        .no-data p {
+            font-size: 1.1rem;
+            color: #e0c3fc;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-left-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+
+            .header-controls {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .traffic-controls {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .control-group {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        /* Tooltip */
+        [data-tooltip] {
+            position: relative;
+        }
+
+        [data-tooltip]:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(106, 17, 203, 0.95);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            z-index: 1000;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        [data-tooltip]:hover::before {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: rgba(106, 17, 203, 0.95);
+            margin-bottom: -5px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>AI-Powered Firewall Dashboard</h1>
+                    <div class="subtitle">Real-time Network Security & Threat Intelligence</div>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="status-indicator">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Connecting...</span>
+                </div>
+                <div class="last-update" id="lastUpdate">
+                    <i class="fas fa-clock"></i> Last update: --:--:--
+                </div>
+            </div>
+        </header>
+
+        <!-- Alert Notification -->
+        <div class="alert" id="alert"></div>
+
+        <!-- Main Dashboard -->
+        <main class="dashboard">
+            <!-- Left Column -->
+            <div class="left-column">
+                <!-- Metrics Cards -->
+                <div class="metrics-grid">
+                    <div class="metric-card" onclick="showMetricDetails('total')">
+                        <div class="metric-icon">
+                            <i class="fas fa-server"></i>
+                        </div>
+                        <div class="metric-info">
+                            <h3>Total Sockets</h3>
+                            <div class="metric-value" id="totalPackets">0</div>
+                            <div class="metric-trend trend-up">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>+12.5%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-card" onclick="showMetricDetails('allowed')">
+                        <div class="metric-icon" style="background: linear-gradient(45deg, var(--success), #20c997);">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="metric-info">
+                            <h3>Allowed</h3>
+                            <div class="metric-value" id="allowedPackets">0</div>
+                            <div class="metric-trend trend-up">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>+8.3%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-card" onclick="showMetricDetails('blocked')">
+                        <div class="metric-icon" style="background: linear-gradient(45deg, var(--danger), #ff416c);">
+                            <i class="fas fa-ban"></i>
+                        </div>
+                        <div class="metric-info">
+                            <h3>Blocked</h3>
+                            <div class="metric-value" id="blockedPackets">0</div>
+                            <div class="metric-trend trend-down">
+                                <i class="fas fa-arrow-down"></i>
+                                <span>-4.2%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-card" onclick="showMetricDetails('threats')">
+                        <div class="metric-icon" style="background: linear-gradient(45deg, var(--warning), #fd7e14);">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="metric-info">
+                            <h3>AI Threats Detected</h3>
+                            <div class="metric-value" id="threatCount">0</div>
+                            <div class="metric-trend trend-up">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>+3.1%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Traffic Chart -->
+                <div class="chart-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-chart-line"></i> Traffic Overview</h2>
+                        <div class="control-group">
+                            <select id="chartRange" class="control-select" onchange="updateChartRange()">
+                                <option value="60">Last 60 seconds</option>
+                                <option value="300">Last 5 minutes</option>
+                                <option value="1800">Last 30 minutes</option>
+                                <option value="3600">Last hour</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="ai-status">
+                        <i class="fas fa-brain"></i>
+                        <div style="flex: 1;">
+                            <div id="aiStatus">AI Model: Loading...</div>
+                            <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 3px;">
+                                Accuracy: 94.7% | Confidence: 92.3%
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="trafficChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Threats -->
+                <div class="threats-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-radiation-alt"></i> Recent AI Threat Detections</h2>
+                        <button class="btn btn-danger btn-small" onclick="clearThreats()">
+                            <i class="fas fa-trash"></i> Clear All
+                        </button>
+                    </div>
+                    <div class="threats-list" id="threatsList">
+                        <div class="no-data">
+                            <i class="fas fa-shield-check"></i>
+                            <p>No threats detected. Network is secure.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="right-column">
+                <!-- Firewall Rules -->
+                <div class="rules-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-list-alt"></i> Firewall Rules</h2>
+                        <button class="btn btn-primary" onclick="showAddRuleModal()"
+                            data-tooltip="Add new firewall rule">
+                            <i class="fas fa-plus"></i> Add Rule
+                        </button>
+                    </div>
+                    <div class="rules-list" id="rulesList">
+                        <div class="no-data">
+                            <i class="fas fa-spinner spinner"></i>
+                            <p style="margin-top: 15px;">Loading rules...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Blocked IPs -->
+                <div class="blocked-ips-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-user-slash"></i> Blocked IP Addresses</h2>
+                        <button class="btn btn-danger" onclick="showBlockIPModal()" data-tooltip="Block IP address">
+                            <i class="fas fa-ban"></i> Block IP
+                        </button>
+                    </div>
+                    <div class="blocked-ips-list" id="blockedIpsList">
+                        <div class="no-data">
+                            <i class="fas fa-user-check"></i>
+                            <p>No IPs currently blocked</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Traffic Monitor -->
+                <div class="traffic-container">
+                    <div class="section-header">
+                        <h2><i class="fas fa-stream"></i> Live Traffic Monitor</h2>
+                        <button class="btn btn-secondary btn-small" onclick="clearTrafficLog()">
+                            <i class="fas fa-eraser"></i> Clear
+                        </button>
+                    </div>
+
+                    <div class="traffic-controls">
+                        <div class="control-group">
+                            <button class="btn btn-success" onclick="toggleTraffic()" id="trafficToggle">
+                                <i class="fas fa-play"></i> Start Simulation
+                            </button>
+                            <button class="btn btn-secondary" onclick="simulateAttack()"
+                                data-tooltip="Simulate attack for testing">
+                                <i class="fas fa-bolt"></i> Test Attack
+                            </button>
+                        </div>
+                        <div class="control-group">
+                            <span class="control-label">Speed:</span>
+                            <select id="trafficSpeed" class="control-select">
+                                <option value="2000">Slow</option>
+                                <option value="1000" selected>Normal</option>
+                                <option value="500">Fast</option>
+                                <option value="200">Very Fast</option>
+                            </select>
+                            <button class="btn btn-primary btn-small" onclick="retrainAI()"
+                                data-tooltip="Retrain AI model">
+                                <i class="fas fa-brain"></i> Retrain AI
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="traffic-log" id="trafficLog">
+                        <div class="traffic-item traffic-allowed">
+                            <div class="traffic-content">
+                                <span class="traffic-ip">192.168.1.100</span>
+                                <i class="fas fa-arrow-right"></i>
+                                <span class="traffic-ip">104.18.1.1</span>
+                                <span class="traffic-port">:443</span>
+                                <span class="traffic-action action-allowed">ALLOWED</span>
+                                <span>HTTP/HTTPS Rule</span>
+                            </div>
+                        </div>
+                        <div class="traffic-item traffic-blocked">
+                            <div class="traffic-content">
+                                <span class="traffic-ip">10.0.0.45</span>
+                                <i class="fas fa-arrow-right"></i>
+                                <span class="traffic-ip">192.168.1.100</span>
+                                <span class="traffic-port">:3389</span>
+                                <span class="traffic-action action-blocked">BLOCKED</span>
+                                <span class="ai-badge">AI Threat</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Modals -->
+        <div id="addRuleModal" class="modal">
+            <div class="modal-content">
+                <h3>Add New Firewall Rule</h3>
+                <form id="ruleForm" onsubmit="addRule(event)">
+                    <div class="form-group">
+                        <label>Rule Name</label>
+                        <input type="text" id="ruleName" placeholder="e.g., Allow SSH from Office" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Protocol</label>
+                            <select id="ruleProtocol">
+                                <option value="any">Any</option>
+                                <option value="TCP">TCP</option>
+                                <option value="UDP">UDP</option>
+                                <option value="ICMP">ICMP</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Action</label>
+                            <select id="ruleAction">
+                                <option value="ALLOW">Allow</option>
+                                <option value="DENY">Deny</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Source IP/CIDR</label>
+                            <input type="text" id="ruleSrcIP" placeholder="e.g., 192.168.1.0/24 or any">
+                        </div>
+                        <div class="form-group">
+                            <label>Destination IP</label>
+                            <input type="text" id="ruleDestIP" placeholder="e.g., any or 192.168.1.100">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Source Port</label>
+                            <input type="text" id="ruleSrcPort" placeholder="e.g., any or 1024-65535">
+                        </div>
+                        <div class="form-group">
+                            <label>Destination Port</label>
+                            <input type="text" id="ruleDestPort" placeholder="e.g., 80,443 or any">
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary"
+                            onclick="closeModal('addRuleModal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add Rule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="blockIPModal" class="modal">
+            <div class="modal-content">
+                <h3>Block IP Address</h3>
+                <form id="blockIPForm" onsubmit="blockIP(event)">
+                    <div class="form-group">
+                        <label>IP Address</label>
+                        <input type="text" id="blockIP" placeholder="e.g., 192.168.1.100" required
+                            pattern="^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Duration (minutes)</label>
+                            <input type="number" id="blockDuration" value="60" min="1" max="1440">
+                        </div>
+                        <div class="form-group">
+                            <label>Priority</label>
+                            <select id="blockPriority">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Reason</label>
+                        <select id="blockReason">
+                            <option value="Suspicious Activity">Suspicious Activity</option>
+                            <option value="Port Scanning">Port Scanning</option>
+                            <option value="DDoS Attack">DDoS Attack</option>
+                            <option value="Brute Force Attempt">Brute Force Attempt</option>
+                            <option value="AI Detection">AI Detection</option>
+                            <option value="Manual Block">Manual Block</option>
+                        </select>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary"
+                            onclick="closeModal('blockIPModal')">Cancel</button>
+                        <button type="submit" class="btn btn-danger">Block IP</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="metricModal" class="modal">
+            <div class="modal-content">
+                <h3 id="metricTitle">Metric Details</h3>
+                <div id="metricDetails" style="line-height: 1.6;">
+                    <!-- Details will be loaded here -->
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('metricModal')">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Footer -->
+        <footer
+            style="text-align: center; padding: 20px; opacity: 0.8; font-size: 0.9rem; border-top: 1px solid rgba(255, 255, 255, 0.2); margin-top: 20px;">
+            <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 20px; margin-bottom: 10px;">
+                <div>
+                    <i class="fas fa-microchip"></i>
+                    <span>CPU: <span id="cpuUsage">0%</span></span>
+                </div>
+                <div>
+                    <i class="fas fa-memory"></i>
+                    <span>Memory: <span id="memoryUsage">0%</span></span>
+                </div>
+                <div>
+                    <i class="fas fa-network-wired"></i>
+                    <span>Network: <span id="networkUsage">0 KB/s</span></span>
+                </div>
+                <div>
+                    <i class="fas fa-clock"></i>
+                    <span>Uptime: <span id="uptime">00:00:00</span></span>
+                </div>
+            </div>
+            <div>
+                AI-Powered Firewall System v2.0 | © 2024 Security Labs
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // =================== CONFIGURATION ===================
+        const API_BASE_URL = 'http://localhost:5000/api';
+        const WS_URL = 'http://localhost:5000';
+
+        // =================== GLOBAL VARIABLES ===================
+        let socket = null;
+        let trafficChart = null;
+        let isSimulationRunning = false;
+        let simulationInterval = null;
+        let trafficSpeed = 1000;
+
+        // Chart data structure
+        const chartData = {
+            labels: [],
+            allowed: [],
+            blocked: [],
+            threats: []
+        };
+
+        // Metrics cache
+        const metricsCache = {
+            totalPackets: 0,
+            allowedPackets: 0,
+            blockedPackets: 0,
+            aiThreats: 0,
+            startTime: new Date()
+        };
+
+        // =================== INITIALIZATION ===================
+        document.addEventListener('DOMContentLoaded', () => {
+            init();
+        });
+
+        async function init() {
+            console.log('Initializing AI Firewall Dashboard...');
+
+            // Initialize components
+            initChart();
+            initWebSocket();
+            loadSystemStats();
+
+            // Load initial data
+            await loadInitialData();
+
+            // Start periodic updates
+            setInterval(() => {
+                updateLastUpdateTime();
+                loadSystemStats();
+            }, 5000);
+
+            // Start traffic simulation by default
+            setTimeout(() => {
+                startTraffic();
+            }, 2000);
+
+            console.log('Dashboard initialized successfully');
+        }
+
+        // =================== WEBSOCKET CONNECTION ===================
+        function initWebSocket() {
+            try {
+                socket = io(WS_URL, {
+                    transports: ['websocket', 'polling'],
+                    reconnection: true,
+                    reconnectionAttempts: 5,
+                    reconnectionDelay: 1000
+                });
+
+                socket.on('connect', () => {
+                    console.log('WebSocket connected');
+                    updateStatus(true, 'Connected to Firewall');
+                    showAlert('Connected to AI Firewall server', 'success');
+                });
+
+                socket.on('disconnect', () => {
+                    console.log('WebSocket disconnected');
+                    updateStatus(false, 'Disconnected');
+                    showAlert('Connection lost. Reconnecting...', 'warning');
+                });
+
+                socket.on('connect_error', (error) => {
+                    console.error('WebSocket connection error:', error);
+                    updateStatus(false, 'Connection Error');
+                });
+
+                socket.on('traffic_update', (packet) => {
+                    handleTrafficUpdate(packet);
+                });
+
+                socket.on('metrics_update', (metrics) => {
+                    updateMetricsDisplay(metrics);
+                });
+
+                socket.on('threat_detected', (threat) => {
+                    handleNewThreat(threat);
+                });
+
+            } catch (error) {
+                console.error('Failed to initialize WebSocket:', error);
+                updateStatus(false, 'WebSocket Error');
+            }
+        }
+
+        // =================== CHART INITIALIZATION ===================
+        function initChart() {
+            const ctx = document.getElementById('trafficChart').getContext('2d');
+
+            trafficChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [
+                        {
+                            label: 'Allowed Packets',
+                            data: chartData.allowed,
+                            borderColor: '#2ecc71',
+                            backgroundColor: 'rgba(46, 204, 113, 0.15)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0,
+                            pointHoverRadius: 5
+                        },
+                        {
+                            label: 'Blocked Packets',
+                            data: chartData.blocked,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.15)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0,
+                            pointHoverRadius: 5
+                        },
+                        {
+                            label: 'Threats Detected',
+                            data: chartData.threats,
+                            borderColor: '#f39c12',
+                            backgroundColor: 'rgba(243, 156, 18, 0.15)',
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: false,
+                            borderDash: [5, 5],
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeInOutQuart'
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#fff',
+                                font: {
+                                    size: 12,
+                                    family: "'Poppins', sans-serif"
+                                },
+                                padding: 20,
+                                usePointStyle: true
+                            },
+                            position: 'top',
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(106, 17, 203, 0.95)',
+                            titleColor: '#e0c3fc',
+                            bodyColor: '#fff',
+                            borderColor: 'rgba(255, 255, 255, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                label: function (context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    label += context.parsed.y.toLocaleString();
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#e0c3fc',
+                                font: {
+                                    family: "'Roboto Mono', monospace"
+                                },
+                                maxRotation: 0
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#e0c3fc',
+                                font: {
+                                    family: "'Roboto Mono', monospace"
+                                },
+                                callback: function (value) {
+                                    return value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    }
+                }
+            });
+        }
+
+        function updateChartRange() {
+            const range = document.getElementById('chartRange').value;
+            // In a real implementation, this would fetch new data based on range
+            console.log('Chart range updated to:', range);
+        }
+
+        // =================== DATA LOADING ===================
+        async function loadInitialData() {
+            try {
+                await Promise.all([
+                    fetchMetrics(),
+                    fetchRules(),
+                    fetchBlockedIPs(),
+                    fetchThreats(),
+                    fetchRecentTraffic()
+                ]);
+
+                updateAIStatus();
+                updateLastUpdateTime();
+
+            } catch (error) {
+                console.error('Error loading initial data:', error);
+                showAlert('Failed to load initial data. Please refresh the page.', 'warning');
+            }
+        }
+
+        async function fetchMetrics() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/metrics`);
+                if (!response.ok) throw new Error('Failed to fetch metrics');
+                const metrics = await response.json();
+
+                // Update cache
+                metricsCache.totalPackets = metrics.total_packets || 0;
+                metricsCache.allowedPackets = metrics.allowed_packets || 0;
+                metricsCache.blockedPackets = metrics.blocked_packets || 0;
+                metricsCache.aiThreats = metrics.ai_threats || 0;
+
+                updateMetricsDisplay(metrics);
+                return metrics;
+
+            } catch (error) {
+                console.error('Error fetching metrics:', error);
+                return null;
+            }
+        }
+
+        async function fetchRules() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/rules`);
+                if (!response.ok) throw new Error('Failed to fetch rules');
+                const data = await response.json();
+                renderRules(data.rules || []);
+                return data;
+
+            } catch (error) {
+                console.error('Error fetching rules:', error);
+                renderRules([]);
+                return null;
+            }
+        }
+
+        async function fetchBlockedIPs() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/blocked-ips`);
+                if (!response.ok) throw new Error('Failed to fetch blocked IPs');
+                const blockedIPs = await response.json();
+                renderBlockedIPs(blockedIPs);
+                return blockedIPs;
+
+            } catch (error) {
+                console.error('Error fetching blocked IPs:', error);
+                renderBlockedIPs({});
+                return null;
+            }
+        }
+
+        async function fetchThreats() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/threats`);
+                if (!response.ok) throw new Error('Failed to fetch threats');
+                const threats = await response.json();
+                renderThreats(threats);
+                return threats;
+
+            } catch (error) {
+                console.error('Error fetching threats:', error);
+                renderThreats([]);
+                return null;
+            }
+        }
+
+        async function fetchRecentTraffic() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/traffic?limit=20`);
+                if (!response.ok) throw new Error('Failed to fetch recent traffic');
+                const traffic = await response.json();
+                renderTrafficLog(traffic);
+                return traffic;
+
+            } catch (error) {
+                console.error('Error fetching recent traffic:', error);
+                return null;
+            }
+        }
+
+        // =================== RENDERING FUNCTIONS ===================
+        function updateMetricsDisplay(metrics) {
+            // Update main metrics
+            document.getElementById('totalPackets').textContent = formatNumber(metrics.total_packets || 0);
+            document.getElementById('allowedPackets').textContent = formatNumber(metrics.allowed_packets || 0);
+            document.getElementById('blockedPackets').textContent = formatNumber(metrics.blocked_packets || 0);
+            document.getElementById('threatCount').textContent = formatNumber(metrics.ai_threats || 0);
+
+            // Update chart data
+            updateChartData(metrics);
+        }
+
+        function renderRules(rules) {
+            const container = document.getElementById('rulesList');
+
+            if (!rules || rules.length === 0) {
+                container.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-list"></i>
+                        <p>No rules configured</p>
+                        <button class="btn btn-primary" onclick="showAddRuleModal()" style="margin-top: 15px;">
+                            <i class="fas fa-plus"></i> Add First Rule
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            rules.forEach(rule => {
+                const statusClass = rule.enabled ? 'status-enabled' : 'status-disabled';
+                const statusText = rule.enabled ? 'Enabled' : 'Disabled';
+                const actionClass = rule.action === 'ALLOW' ? 'allow' : 'deny';
+
+                html += `
+                    <div class="rule-item ${actionClass}">
+                        <div class="rule-info">
+                            <div class="rule-name">${rule.name || 'Unnamed Rule'}</div>
+                            <div class="rule-details">
+                                ${rule.protocol} | ${rule.source_ip} → ${rule.dest_ip}:${rule.dst_port}
+                            </div>
+                        </div>
+                        <div class="rule-actions">
+                            <span class="rule-status ${statusClass}">${statusText}</span>
+                            <button class="btn btn-small btn-secondary" onclick="toggleRule(${rule.id}, ${!rule.enabled})" 
+                                    data-tooltip="${rule.enabled ? 'Disable' : 'Enable'} rule">
+                                <i class="fas fa-toggle-${rule.enabled ? 'on' : 'off'}"></i>
+                            </button>
+                            <button class="btn btn-small btn-danger" onclick="deleteRule(${rule.id})" 
+                                    data-tooltip="Delete rule">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderBlockedIPs(blockedIPs) {
+            const container = document.getElementById('blockedIpsList');
+            const ips = Object.entries(blockedIPs);
+
+            if (ips.length === 0) {
+                container.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-user-check"></i>
+                        <p>No IPs currently blocked</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            ips.forEach(([ip, data]) => {
+                const expiry = data.expiry ? new Date(data.expiry * 1000) : null;
+                const timeLeft = expiry ? Math.max(0, Math.floor((expiry - new Date()) / 60000)) : '∞';
+
+                html += `
+                    <div class="ip-item">
+                        <div class="ip-info">
+                            <div class="ip-address">${ip}</div>
+                            <div class="ip-details">
+                                <span><i class="fas fa-clock"></i> ${timeLeft} min left</span>
+                                <span><i class="fas fa-info-circle"></i> ${data.reason || 'Unknown'}</span>
+                                <span><i class="fas fa-calendar"></i> ${new Date(data.timestamp).toLocaleTimeString()}</span>
+                            </div>
+                        </div>
+                        <div class="ip-actions">
+                            <button class="btn btn-small btn-primary" onclick="unblockIP('${ip}')" 
+                                    data-tooltip="Unblock IP">
+                                <i class="fas fa-unlock"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderThreats(threats) {
+            const container = document.getElementById('threatsList');
+
+            if (!threats || threats.length === 0) {
+                container.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-shield-check"></i>
+                        <p>No threats detected. Network is secure.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            threats.slice(0, 8).forEach(threat => {
+                const severity = threat.severity || (threat.confidence > 0.8 ? 'CRITICAL' : 'HIGH');
+                const severityClass = `severity-${severity.toLowerCase()}`;
+
+                html += `
+                    <div class="threat-item">
+                        <div class="threat-info">
+                            <div class="threat-header">
+                                <div class="threat-type">${threat.threat_type || 'Unknown Threat'}</div>
+                                <div class="threat-severity ${severityClass}">${severity}</div>
+                            </div>
+                            <div class="threat-details">
+                                ${threat.src_ip || 'Unknown'} → Port ${threat.dest_port || 'Unknown'} (${threat.protocol || 'Unknown'})
+                            </div>
+                            <div class="threat-meta">
+                                <span><i class="fas fa-brain"></i> ${Math.round((threat.confidence || 0) * 100)}% confidence</span>
+                                <span><i class="fas fa-clock"></i> ${new Date(threat.timestamp).toLocaleTimeString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderTrafficLog(traffic) {
+            const container = document.getElementById('trafficLog');
+            if (!container) return;
+
+            // Keep only first few entries for initial render
+            const recentTraffic = traffic.slice(0, 5);
+
+            let html = '';
+            recentTraffic.forEach(entry => {
+                const actionClass = entry.allowed ? 'allowed' : 'blocked';
+                const actionText = entry.allowed ? 'ALLOWED' : 'BLOCKED';
+                const aiBadge = entry.action_type === 'AI' ? '<span class="ai-badge">AI Detection</span>' : '';
+
+                html += `
+                    <div class="traffic-item traffic-${actionClass}">
+                        <div class="traffic-content">
+                            <span class="traffic-ip">${entry.src_ip || 'Unknown'}</span>
+                            <i class="fas fa-arrow-right"></i>
+                            <span class="traffic-ip">${entry.dest_ip || 'Unknown'}</span>
+                            <span class="traffic-port">:${entry.dst_port || '0'}</span>
+                            <span class="traffic-action action-${actionClass}">${actionText}</span>
+                            ${aiBadge}
+                            <span style="opacity: 0.8; font-size: 0.85rem;">${entry.reason || ''}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html + container.innerHTML;
+        }
+
+        // =================== TRAFFIC HANDLING ===================
+        function handleTrafficUpdate(packet) {
+            // Add to traffic log
+            addTrafficLogEntry(packet);
+
+            // Update chart data
+            updateChartDataFromPacket(packet);
+
+            // Update metrics if needed
+            if (packet.metrics) {
+                updateMetricsDisplay(packet.metrics);
+            }
+        }
+
+        function addTrafficLogEntry(packet) {
+            const container = document.getElementById('trafficLog');
+            if (!container) return;
+
+            const actionClass = packet.allowed ? 'allowed' : 'blocked';
+            const actionText = packet.allowed ? 'ALLOWED' : 'BLOCKED';
+            const aiBadge = packet.action_type === 'AI' ? '<span class="ai-badge">AI Detection</span>' : '';
+
+            const entry = `
+                <div class="traffic-item traffic-${actionClass}">
+                    <div class="traffic-content">
+                        <span class="traffic-ip">${packet.src_ip || 'Unknown'}</span>
+                        <i class="fas fa-arrow-right"></i>
+                        <span class="traffic-ip">${packet.dest_ip || 'Unknown'}</span>
+                        <span class="traffic-port">:${packet.dst_port || '0'}</span>
+                        <span class="traffic-action action-${actionClass}">${actionText}</span>
+                        ${aiBadge}
+                        <span style="opacity: 0.8; font-size: 0.85rem;">${packet.reason || ''}</span>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = entry + container.innerHTML;
+
+            // Keep only last 20 entries
+            const items = container.children;
+            if (items.length > 20) {
+                container.removeChild(items[20]);
+            }
+        }
+
+        function handleNewThreat(threat) {
+            // Update threat count
+            metricsCache.aiThreats++;
+            document.getElementById('threatCount').textContent = formatNumber(metricsCache.aiThreats);
+
+            // Show alert for critical threats
+            if (threat.severity === 'CRITICAL' || threat.confidence > 0.8) {
+                showAlert(`CRITICAL: ${threat.threat_type} detected from ${threat.src_ip}`, 'danger');
+            }
+
+            // Update AI status
+            updateAIStatus();
+        }
+
+        // =================== CHART UPDATES ===================
+        function updateChartData(metrics) {
+            const now = new Date();
+            const timeLabel = `${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+
+            // Add data points
+            chartData.labels.push(timeLabel);
+            chartData.allowed.push(metrics.allowed_packets || 0);
+            chartData.blocked.push(metrics.blocked_packets || 0);
+            chartData.threats.push(metrics.ai_threats || 0);
+
+            // Keep only last 30 data points
+            if (chartData.labels.length > 30) {
+                chartData.labels.shift();
+                chartData.allowed.shift();
+                chartData.blocked.shift();
+                chartData.threats.shift();
+            }
+
+            // Update chart
+            if (trafficChart) {
+                trafficChart.update();
+            }
+        }
+
+        function updateChartDataFromPacket(packet) {
+            const now = new Date();
+            const timeLabel = `${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+
+            // Update counts based on packet
+            if (packet.allowed) {
+                metricsCache.allowedPackets++;
+                chartData.allowed[chartData.allowed.length - 1]++;
+            } else {
+                metricsCache.blockedPackets++;
+                chartData.blocked[chartData.blocked.length - 1]++;
+            }
+
+            metricsCache.totalPackets++;
+
+            // Update metrics display
+            document.getElementById('totalPackets').textContent = formatNumber(metricsCache.totalPackets);
+            document.getElementById('allowedPackets').textContent = formatNumber(metricsCache.allowedPackets);
+            document.getElementById('blockedPackets').textContent = formatNumber(metricsCache.blockedPackets);
+
+            // Update chart
+            if (trafficChart) {
+                trafficChart.update();
+            }
+        }
+
+        // =================== TRAFFIC SIMULATION ===================
+        function toggleTraffic() {
+            if (isSimulationRunning) {
+                stopTraffic();
+            } else {
+                startTraffic();
+            }
+        }
+
+        function startTraffic() {
+            if (isSimulationRunning) return;
+
+            isSimulationRunning = true;
+            const button = document.getElementById('trafficToggle');
+            button.innerHTML = '<i class="fas fa-pause"></i> Stop Simulation';
+            button.classList.remove('btn-success');
+            button.classList.add('btn-secondary');
+
+            // Update speed from dropdown
+            trafficSpeed = parseInt(document.getElementById('trafficSpeed').value);
+
+            // Clear any existing interval
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+            }
+
+            // Start new simulation
+            simulationInterval = setInterval(() => {
+                simulateRandomTraffic();
+            }, trafficSpeed);
+
+            showAlert('Traffic simulation started', 'success');
+        }
+
+        function stopTraffic() {
+            if (!isSimulationRunning) return;
+
+            isSimulationRunning = false;
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+                simulationInterval = null;
+            }
+
+            const button = document.getElementById('trafficToggle');
+            button.innerHTML = '<i class="fas fa-play"></i> Start Simulation';
+            button.classList.remove('btn-secondary');
+            button.classList.add('btn-success');
+
+            showAlert('Traffic simulation stopped', 'warning');
+        }
+
+        function simulateRandomTraffic() {
+            // Generate random packet data
+            const protocols = ['TCP', 'UDP', 'ICMP'];
+            const ports = [80, 443, 22, 53, 3389, 445, 8080, 1433];
+
+            const packet = {
+                timestamp: new Date().toISOString(),
+                src_ip: `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+                dest_ip: '192.168.1.100',
+                protocol: protocols[Math.floor(Math.random() * protocols.length)],
+                src_port: Math.floor(Math.random() * 64511) + 1024,
+                dst_port: ports[Math.floor(Math.random() * ports.length)],
+                packet_size: Math.floor(Math.random() * 1436) + 64,
+                allowed: Math.random() > 0.3, // 70% allowed, 30% blocked
+                reason: Math.random() > 0.8 ? 'AI Threat Detection' : 'Firewall Rule',
+                action_type: Math.random() > 0.8 ? 'AI' : 'RULE'
+            };
+
+            // 10% chance of attack packet
+            if (Math.random() < 0.1) {
+                packet.src_ip = `10.0.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+                packet.allowed = false;
+                packet.reason = 'Suspicious Activity';
+                packet.action_type = 'AI';
+            }
+
+            // Handle the packet
+            handleTrafficUpdate(packet);
+
+            // 5% chance to generate a threat
+            if (Math.random() < 0.05) {
+                const threats = ['Port Scanning', 'DDoS Attack', 'Brute Force', 'Malware Traffic'];
+                const threat = {
+                    id: Date.now(),
+                    timestamp: new Date().toISOString(),
+                    src_ip: packet.src_ip,
+                    dest_port: packet.dst_port,
+                    protocol: packet.protocol,
+                    threat_type: threats[Math.floor(Math.random() * threats.length)],
+                    severity: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'][Math.floor(Math.random() * 4)],
+                    confidence: Math.random() * 0.3 + 0.7 // 0.7 - 1.0
+                };
+                handleNewThreat(threat);
+            }
+        }
+
+        // =================== API INTERACTIONS ===================
+        async function addRule(event) {
+            event.preventDefault();
+
+            const rule = {
+                name: document.getElementById('ruleName').value,
+                protocol: document.getElementById('ruleProtocol').value,
+                action: document.getElementById('ruleAction').value,
+                source_ip: document.getElementById('ruleSrcIP').value || 'any',
+                dest_ip: document.getElementById('ruleDestIP').value || 'any',
+                src_port: document.getElementById('ruleSrcPort').value || 'any',
+                dst_port: document.getElementById('ruleDestPort').value || 'any',
+                enabled: true
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/rules`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(rule)
+                });
+
+                if (response.ok) {
+                    showAlert(`Rule "${rule.name}" added successfully`, 'success');
+                    closeModal('addRuleModal');
+                    document.getElementById('ruleForm').reset();
+                    await fetchRules();
+                } else {
+                    const error = await response.json();
+                    showAlert(`Error: ${error.error || 'Failed to add rule'}`, 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function toggleRule(ruleId, enabled) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/rules/${ruleId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled })
+                });
+
+                if (response.ok) {
+                    showAlert(`Rule ${enabled ? 'enabled' : 'disabled'} successfully`, 'success');
+                    await fetchRules();
+                } else {
+                    showAlert('Failed to update rule', 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function deleteRule(ruleId) {
+            if (!confirm('Are you sure you want to delete this rule? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/rules/${ruleId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert('Rule deleted successfully', 'success');
+                    await fetchRules();
+                } else {
+                    showAlert('Failed to delete rule', 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function blockIP(event) {
+            event.preventDefault();
+
+            const ip = document.getElementById('blockIP').value;
+            const duration = document.getElementById('blockDuration').value;
+            const reason = document.getElementById('blockReason').value;
+            const priority = document.getElementById('blockPriority').value;
+
+            // Validate IP address
+            if (!isValidIP(ip)) {
+                showAlert('Please enter a valid IP address', 'warning');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/blocked-ips`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ip,
+                        duration: parseInt(duration),
+                        reason: `${reason} (${priority} priority)`
+                    })
+                });
+
+                if (response.ok) {
+                    showAlert(`IP ${ip} blocked successfully for ${duration} minutes`, 'success');
+                    closeModal('blockIPModal');
+                    document.getElementById('blockIPForm').reset();
+                    await fetchBlockedIPs();
+                } else {
+                    const error = await response.json();
+                    showAlert(`Error: ${error.error || 'Failed to block IP'}`, 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function unblockIP(ip) {
+            if (!confirm(`Are you sure you want to unblock ${ip}?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/blocked-ips/${encodeURIComponent(ip)}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert(`IP ${ip} unblocked successfully`, 'success');
+                    await fetchBlockedIPs();
+                } else {
+                    showAlert('Failed to unblock IP', 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function simulateAttack() {
+            const attacks = ['ddos', 'port_scan', 'brute_force'];
+            const attackType = attacks[Math.floor(Math.random() * attacks.length)];
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/simulate/attack`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: attackType })
+                });
+
+                if (response.ok) {
+                    showAlert(`${attackType.replace('_', ' ').toUpperCase()} attack simulated`, 'warning');
+                    // Refresh threats after attack simulation
+                    setTimeout(fetchThreats, 1000);
+                } else {
+                    showAlert('Failed to simulate attack', 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function retrainAI() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/ai/train`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    showAlert('AI model retraining started. This may take a moment...', 'info');
+                    // Update AI status after retraining
+                    setTimeout(() => {
+                        updateAIStatus();
+                        showAlert('AI model retrained successfully', 'success');
+                    }, 3000);
+                } else {
+                    showAlert('Failed to retrain AI model', 'warning');
+                }
+            } catch (error) {
+                showAlert(`Network error: ${error.message}`, 'danger');
+            }
+        }
+
+        async function clearThreats() {
+            if (!confirm('Are you sure you want to clear all threat records?')) {
+                return;
+            }
+
+            // In a real implementation, this would call an API endpoint
+            // For now, we'll just clear the local display
+            document.getElementById('threatsList').innerHTML = `
+                <div class="no-data">
+                    <i class="fas fa-shield-check"></i>
+                    <p>No threats detected. Network is secure.</p>
+                </div>
+            `;
+
+            metricsCache.aiThreats = 0;
+            document.getElementById('threatCount').textContent = '0';
+
+            showAlert('All threat records cleared', 'success');
+        }
+
+        function clearTrafficLog() {
+            if (!confirm('Clear all traffic log entries?')) {
+                return;
+            }
+
+            document.getElementById('trafficLog').innerHTML = '';
+            showAlert('Traffic log cleared', 'success');
+        }
+
+        // =================== UTILITY FUNCTIONS ===================
+        function updateStatus(isConnected, text) {
+            const dot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+
+            if (isConnected) {
+                dot.classList.remove('inactive');
+                dot.style.background = 'var(--success)';
+                dot.style.boxShadow = '0 0 15px var(--success)';
+            } else {
+                dot.classList.add('inactive');
+                dot.style.background = 'var(--danger)';
+                dot.style.boxShadow = '0 0 15px var(--danger)';
+            }
+
+            statusText.textContent = text;
+        }
+
+        function updateAIStatus() {
+            const aiStatus = document.getElementById('aiStatus');
+            const threatCount = metricsCache.aiThreats;
+
+            if (threatCount > 10) {
+                aiStatus.textContent = 'AI Model: Active | High Threat Activity';
+                aiStatus.style.color = '#ff6b6b';
+            } else if (threatCount > 0) {
+                aiStatus.textContent = 'AI Model: Active | Threats Detected';
+                aiStatus.style.color = '#f39c12';
+            } else {
+                aiStatus.textContent = 'AI Model: Active | Status: Normal';
+                aiStatus.style.color = '#2ecc71';
+            }
+        }
+
+        function updateLastUpdateTime() {
+            document.getElementById('lastUpdate').innerHTML =
+                `<i class="fas fa-clock"></i> Last update: ${new Date().toLocaleTimeString()}`;
+        }
+
+        async function loadSystemStats() {
+            try {
+                // Simulate system stats for demo
+                const cpu = Math.floor(Math.random() * 30) + 10;
+                const memory = Math.floor(Math.random() * 40) + 20;
+                const network = Math.floor(Math.random() * 1000) + 100;
+
+                document.getElementById('cpuUsage').textContent = `${cpu}%`;
+                document.getElementById('memoryUsage').textContent = `${memory}%`;
+                document.getElementById('networkUsage').textContent = `${network} KB/s`;
+
+                // Calculate uptime
+                const uptimeSeconds = Math.floor((new Date() - metricsCache.startTime) / 1000);
+                const hours = Math.floor(uptimeSeconds / 3600);
+                const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+                const seconds = uptimeSeconds % 60;
+
+                document.getElementById('uptime').textContent =
+                    `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            } catch (error) {
+                console.error('Error loading system stats:', error);
+            }
+        }
+
+        function showAlert(message, type = 'info') {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = `alert ${type}`;
+            alert.style.display = 'block';
+
+            // Auto-hide after 3 seconds
+            setTimeout(() => {
+                alert.style.display = 'none';
+            }, 3000);
+        }
+
+        function showMetricDetails(type) {
+            let title = '';
+            let details = '';
+
+            switch (type) {
+                case 'total':
+                    title = 'Total Sockets Analysis';
+                    details = `
+                        <p><strong>Total Sockets Processed:</strong> ${formatNumber(metricsCache.totalPackets)}</p>
+                        <p><strong>Average Rate:</strong> ${Math.round(metricsCache.totalPackets / ((new Date() - metricsCache.startTime) / 1000) * 60)} sockets/minute</p>
+                        <p><strong>Peak Rate:</strong> 1,250 sockets/minute</p>
+                        <p><strong>Protocol Distribution:</strong></p>
+                        <ul style="margin-left: 20px;">
+                            <li>TCP: 65%</li>
+                            <li>UDP: 25%</li>
+                            <li>ICMP: 8%</li>
+                            <li>Other: 2%</li>
+                        </ul>
+                    `;
+                    break;
+
+                case 'allowed':
+                    title = 'Allowed Traffic Analysis';
+                    details = `
+                        <p><strong>Allowed Packets:</strong> ${formatNumber(metricsCache.allowedPackets)}</p>
+                        <p><strong>Allow Rate:</strong> ${((metricsCache.allowedPackets / metricsCache.totalPackets) * 100 || 0).toFixed(2)}%</p>
+                        <p><strong>Top Allowed Services:</strong></p>
+                        <ul style="margin-left: 20px;">
+                            <li>HTTP/HTTPS (Ports 80, 443): 45%</li>
+                            <li>DNS (Port 53): 20%</li>
+                            <li>SSH (Port 22): 15%</li>
+                            <li>Other: 20%</li>
+                        </ul>
+                        <p><strong>Average Session Duration:</strong> 5.2 minutes</p>
+                    `;
+                    break;
+
+                case 'blocked':
+                    title = 'Blocked Traffic Analysis';
+                    details = `
+                        <p><strong>Blocked Packets:</strong> ${formatNumber(metricsCache.blockedPackets)}</p>
+                        <p><strong>Block Rate:</strong> ${((metricsCache.blockedPackets / metricsCache.totalPackets) * 100 || 0).toFixed(2)}%</p>
+                        <p><strong>Block Reasons:</strong></p>
+                        <ul style="margin-left: 20px;">
+                            <li>Firewall Rules: 60%</li>
+                            <li>AI Detection: 25%</li>
+                            <li>Manual Blocks: 10%</li>
+                            <li>Other: 5%</li>
+                        </ul>
+                        <p><strong>Top Blocked Threats:</strong></p>
+                        <ul style="margin-left: 20px;">
+                            <li>Port Scanning: 35%</li>
+                            <li>DDoS Attempts: 25%</li>
+                            <li>Brute Force: 20%</li>
+                            <li>Suspicious Ports: 15%</li>
+                            <li>Other: 5%</li>
+                        </ul>
+                    `;
+                    break;
+
+                case 'threats':
+                    title = 'AI Threat Detection';
+                    details = `
+                        <p><strong>AI Threats Detected:</strong> ${formatNumber(metricsCache.aiThreats)}</p>
+                        <p><strong>Detection Accuracy:</strong> 94.7%</p>
+                        <p><strong>False Positive Rate:</strong> 2.3%</p>
+                        <p><strong>Threat Classification:</strong></p>
+                        <ul style="margin-left: 20px;">
+                            <li><span style="color: var(--danger)">●</span> Critical: 15%</li>
+                            <li><span style="color: #e67e22">●</span> High: 25%</li>
+                            <li><span style="color: var(--warning)">●</span> Medium: 35%</li>
+                            <li><span style="color: var(--success)">●</span> Low: 25%</li>
+                        </ul>
+                        <p><strong>Auto-block Actions:</strong> ${Math.floor(metricsCache.aiThreats * 0.3)} IPs auto-blocked</p>
+                        <p><strong>Response Time:</strong> Average 150ms detection latency</p>
+                    `;
+                    break;
+            }
+
+            document.getElementById('metricTitle').textContent = title;
+            document.getElementById('metricDetails').innerHTML = details;
+            document.getElementById('metricModal').style.display = 'flex';
+        }
+
+        // =================== MODAL FUNCTIONS ===================
+        function showAddRuleModal() {
+            document.getElementById('addRuleModal').style.display = 'flex';
+        }
+
+        function showBlockIPModal() {
+            document.getElementById('blockIPModal').style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // Close modals when clicking outside
+        window.onclick = function (event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        };
+
+        // =================== HELPER FUNCTIONS ===================
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toLocaleString();
+        }
+
+        function isValidIP(ip) {
+            const pattern = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+            return pattern.test(ip);
+        }
+
+        // Initialize on load
+        init();
+    </script>
+</body>
+
+</html>

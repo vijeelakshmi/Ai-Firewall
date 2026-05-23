@@ -1,0 +1,106 @@
+# =========================
+# FRONTEND
+# =========================
+
+# Node modules (if using npm)
+node_modules/
+
+# Build folders
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# =========================
+# BACKEND - PYTHON
+# =========================
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Package/build files
+*.egg-info/
+build/
+dist/
+
+# Environment variables
+.env
+
+# =========================
+# AI / ML FILES
+# =========================
+
+# Model files
+*.h5
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.pb
+models/
+
+# Large datasets
+data/
+datasets/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# TensorBoard logs
+runs/
+logs/
+
+# =========================
+# FIREWALL / SECURITY
+# =========================
+
+# Secret keys
+config/secrets.json
+api_keys.json
+credentials.json
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+
+# Security configs
+firewall-config.local
+
+# =========================
+# DATABASE
+# =========================
+
+*.db
+*.sqlite3
+
+# =========================
+# TEMP FILES
+# =========================
+
+temp/
+tmp/
+*.tmp

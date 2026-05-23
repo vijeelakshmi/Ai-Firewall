@@ -1,0 +1,81 @@
+{
+  "rules": [
+    {
+      "id": 1,
+      "name": "Allow HTTP/HTTPS",
+      "protocol": "TCP",
+      "source_ip": "any",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "80,443",
+      "action": "ALLOW",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "id": 2,
+      "name": "Allow SSH from Internal",
+      "protocol": "TCP",
+      "source_ip": "192.168.1.0/24",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "22",
+      "action": "ALLOW",
+      "enabled": true,
+      "priority": 20
+    },
+    {
+      "id": 3,
+      "name": "Block Telnet",
+      "protocol": "TCP",
+      "source_ip": "any",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "23",
+      "action": "DENY",
+      "enabled": true,
+      "priority": 30
+    },
+    {
+      "id": 4,
+      "name": "Block RDP from External",
+      "protocol": "TCP",
+      "source_ip": "0.0.0.0/0",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "3389",
+      "action": "DENY",
+      "enabled": true,
+      "priority": 40
+    },
+    {
+      "id": 5,
+      "name": "Allow DNS",
+      "protocol": "UDP",
+      "source_ip": "any",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "53",
+      "action": "ALLOW",
+      "enabled": true,
+      "priority": 50
+    },
+    {
+      "id": 6,
+      "name": "Block ICMP Flood",
+      "protocol": "ICMP",
+      "source_ip": "any",
+      "dest_ip": "any",
+      "src_port": "any",
+      "dst_port": "any",
+      "action": "DENY",
+      "enabled": true,
+      "priority": 60,
+      "rate_limit": 100
+    }
+  ],
+  "default_policy": "DENY",
+  "ai_enabled": true,
+  "auto_block_threshold": 0.8,
+  "learning_mode": true
+}
